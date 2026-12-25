@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Canvas Pro</title><link rel="stylesheet" href="editor.css"></head>
+<body>
+<div id="app">
+  <header id="bar">
+    <div class="group">
+      <button id="openBg" title="Open a picture as the background">Open</button>
+      <button id="addPng" title="Add pictures as layers. Transparency is kept; nothing loads larger than the canvas. You can also drop files or paste (Ctrl+V).">Add image</button>
+      <button id="more" title="Blank canvas, projects, export" aria-haspopup="true">File</button>
+    </div>
+    <div class="group seg" id="target" role="radiogroup" aria-label="Brush paints on">
+      <button data-target="paint" role="radio" title="Tools draw colour on the paint layer (M switches)">Paint</button>
+      <button data-target="mask" role="radio" title="Tools draw the area to regenerate (M switches)">Mask</button>
+    </div>
+    <div class="group" id="options"></div>
+    <div class="group end">
+      <button id="undo" class="icon" title="Undo (Ctrl+Z)"></button>
+      <button id="redo" class="icon" title="Redo (Ctrl+Shift+Z)"></button>
+      <button id="fit" title="Fit the canvas in view (0)"><span id="zoom">100%</span></button>
+      <button id="full" class="icon" title="Full window (F)"></button>
+    </div>
+  </header>
+  <div id="work">
+    <nav id="tools" aria-label="Tools"></nav>
+    <main id="view">
+      <canvas id="screen"></canvas>
+      <div id="empty"><strong>No picture yet</strong><span>Drop one here, or use Open. Then add transparent PNGs, paint, and generate.</span><button id="carry" hidden>Continue with the last model's canvas</button></div>
+      <div id="drop"></div>
+    </main>
+    <aside id="side">
+      <section id="colour">
+        <div id="field" title="Drag to choose saturation and brightness"><i id="fieldDot"></i></div>
+        <div id="hue" title="Drag to choose the hue"><i id="hueDot"></i></div>
+        <div class="row"><span id="swatches"><span id="now" title="Current colour"></span><button id="prev" title="Previous colour: click or press X to swap" aria-label="Swap with the previous colour"></button></span><input type="text" id="hex" spellcheck="false" maxlength="7" aria-label="Hex colour"></div>
+        <div id="recent"></div>
+      </section>
+      <section id="props"></section>
+      <section id="layersBox"><h2>Layers</h2><div id="layers"></div></section>
+      <section id="maskBox">        <label class="field" title="How far the regenerated area reaches past each layer's edge, so the model can blend it in"><span>Mask margin</span><input type="range" id="grow" min="0" max="128"><output id="growOut"></output></label>
+      </section>
+    </aside>
+  </div>
+  <footer id="status"><span id="info"></span><span id="sync"></span></footer>
+</div>
+<div id="menu" hidden>
+  <div class="row"><input type="number" id="newW" value="1024" min="64" max="8192" step="8" aria-label="Width"><span>×</span><input type="number" id="newH" value="1024" min="64" max="8192" step="8" aria-label="Height"></div>
+  <button id="blank">New blank canvas</button><hr>
+  <button id="saveProject">Save project…</button><button id="openProject">Open project…</button><hr>
+  <button id="savePng">Export picture (PNG)</button>
+</div>
+<div id="context" role="menu" hidden></div>
+<input type="file" id="bgFile" accept="image/*" hidden><input type="file" id="pngFile" accept="image/*" multiple hidden><input type="file" id="projectFile" accept=".canvaspro,application/json" hidden>
+<script src="editor.js"></script>
+</body></html>

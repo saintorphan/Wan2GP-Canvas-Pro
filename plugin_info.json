@@ -1,0 +1,11 @@
+{
+  "name": "Wan2GP - Canvas Pro",
+  "author": "saintorphan",
+  "version": "1.0.0",
+  "type": [
+    "extension"
+  ],
+  "wan2gp_version": "22.0",
+  "description": "A layered canvas inside WanGP's own image inpainting page: a paint layer, any number of transparent PNG layers with non-destructive resize / flip / rotate, a real eyedropper, and automatic masking so whatever you add is denoised into place. Includes Masked Denoising for every inpainting model and a feathered auto-composite.",
+  "url": "https://github.com/saintorphan/Wan2GP-Canvas-Pro"
+}
