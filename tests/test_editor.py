@@ -293,3 +293,33 @@ def test_picture_keeps_its_room_in_a_narrow_column(browser, files, size):
     assert boxes["#side"]["y"] + boxes["#side"]["height"] <= size[1]
     assert page.evaluate("(() => { const t = document.getElementById('tools'); return t.scrollHeight <= t.clientHeight; })()")
     page.close()
+
+
+def test_received_mask_leaves_nothing_behind_when_a_layer_moves(browser, files):
+    import base64, io
+    page = browser.new_page(viewport={"width": 1000, "height": 800})
+    page.goto(browser.url)
+    page.set_input_files("#bgFile", str(files / "bg.png"))
+    page.wait_for_function("CanvasProEditor.doc")
+    page.set_input_files("#pngFile", str(files / "half.png"))
+    page.wait_for_function("CanvasProEditor.doc.layers.length === 2")
+    read = lambda: Image.open(io.BytesIO(base64.b64decode(page.evaluate("CanvasProEditor.maskPicture().toDataURL()").split(",")[1]))).convert("L")
+    before, layer = read(), page.evaluate("CanvasProEditor.doc.layers[1].t")
+    sent = before.copy()
+    sent.paste(255, (5, 5, 25, 25))                                   # found by the Magic Mask
+    x, y = int(layer["x"]), int(layer["y"])
+    sent.paste(0, (x, y, x + 10, y + 10))                             # it does not know the layers: they stay masked
+    buf = io.BytesIO()
+    sent.save(buf, "PNG")
+    page.route("**/blob/magic", lambda r: r.fulfill(body=buf.getvalue(), content_type="image/png"))
+    page.evaluate("CanvasProEditor.receive({type: 'mask', mask: 'magic'})")
+    expected = sent.copy()
+    expected.paste(255, mask=before)
+    assert list(read().getdata()) == list(expected.getdata())
+    for field, value in (("x", "290"), ("y", "240")):
+        page.fill(f"[data-n={field}]", value)
+        page.press(f"[data-n={field}]", "Enter")
+    moved = read()
+    assert moved.getpixel((15, 15)) == 255 and moved.getpixel((340, 265)) == 255
+    assert moved.getpixel((x + 50 - 60, y + 25)) == 0 and moved.getpixel((x + 30, y + 5)) == 0
+    page.close()

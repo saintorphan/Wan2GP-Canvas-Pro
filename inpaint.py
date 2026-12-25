@@ -19,7 +19,10 @@ _DIR = os.path.dirname(os.path.abspath(__file__))
 _SETTINGS_FILE = os.path.join(_DIR, "settings.json")
 _DEFAULTS = {"enabled": True, "composite": True, "feather": 4.0, "masked_denoising_default": True, "prepared": [], "models": {}}
 _PER_MODEL = ("composite", "feather")
-_START_STRENGTH = 0.35  # keeps the shapes and colours on the canvas and still blends them in; Krea 2 Turbo recolours them from 0.4 and drops them at 0.6
+# Keeps the shapes and colours on the canvas and still blends them in. Krea 2 Turbo recolours them from 0.4 and drops
+# them at 0.6; Flux 2 Klein hardly touches them below 0.5 and redesigns them at 0.8.
+_START_STRENGTH = 0.35
+_START_STRENGTH_BY_ARCHITECTURE = {"flux2_klein": 0.65}
 
 MASKED_DENOISING_CHOICE = ("Masked Denoising : Inpainted area may reuse some content that has been masked", 0)
 
@@ -148,7 +151,8 @@ def _prepare_inpainting(mod, state):
         return
     form["model_mode"] = 0
     if form.get("denoising_strength", 1) >= 1:
-        form["denoising_strength"] = _START_STRENGTH
+        architecture = model_def.get("architecture") or model_type
+        form["denoising_strength"] = next((v for k, v in _START_STRENGTH_BY_ARCHITECTURE.items() if architecture.startswith(k)), _START_STRENGTH)
     set_setting("prepared", [*SETTINGS["prepared"], model_type])
 
 

@@ -23,7 +23,7 @@ If you already use **Masked Inpaint**, it is built in here. Canvas Pro notices i
 3. Add PNGs (drop, paste or **Add image**) and paint. The red outline shows what will be regenerated; it follows your layers by itself.
 4. Describe the result in the prompt and press **Generate**.
 
-**Denoising Strength** decides how far the model may move away from what you drew. Lower keeps your shapes and colours; higher reinvents them. The first time you open a model's inpainting page the plugin selects *Masked Denoising* at 0.35; after that, your own choice stays. Turbo models are sensitive to it: Krea 2 Turbo already changes colours at 0.4.
+**Denoising Strength** decides how far the model may move away from what you drew. Lower keeps your shapes and colours; higher reinvents them. The first time you open a model's inpainting page the plugin selects *Masked Denoising* at 0.35 (0.65 for Flux 2 Klein); after that, your own choice stays. Models differ: Krea 2 Turbo already changes colours at 0.4, while Flux 2 Klein barely blends below 0.5. If your art comes back looking pasted on, raise it.
 
 ### Layers
 

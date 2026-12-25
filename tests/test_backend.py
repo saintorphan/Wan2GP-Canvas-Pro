@@ -204,3 +204,28 @@ def test_late_strokes_do_not_land_in_another_models_form():
     assert bridge.host_changed("s", other, model="b")["switched"]
     assert bridge.commit("s", upload(bridge, picture(3), mask), "b", other)
     assert bridge.commit("s", upload(bridge, picture(4), mask), "c", bridge.commit("s", upload(bridge, picture(3), mask), "b"))   # both forms held the same
+
+
+def test_start_strength_suits_the_model(monkeypatch, tmp_path):
+    import types
+    monkeypatch.setattr(inpaint, "SETTINGS", {**inpaint._DEFAULTS, "prepared": []})
+    monkeypatch.setattr(inpaint, "_SETTINGS_FILE", str(tmp_path / "s.json"))
+    for name, architecture, strength in (("flux2_klein_4b", None, 0.65), ("my_finetune", "flux2_klein_9b", 0.65), ("krea2_turbo", None, 0.35)):
+        form = {}
+        definition = {"architecture": architecture, "model_modes": {"image_modes": [2], "choices": [("Masked", 0)]}}
+        host = types.SimpleNamespace(get_state_model_type=lambda s: name, get_model_def=lambda m: definition, get_model_settings=lambda s, m: form)
+        inpaint._prepare_inpainting(host, {"image_mode_tab": 2})
+        assert form == {"model_mode": 0, "denoising_strength": strength}
+
+
+def test_gallery_picture_arrives_as_a_path_and_is_sent_back_as_a_picture(tmp_path):
+    path = str(tmp_path / "gallery.png")
+    picture(7).save(path)
+    bridge = CanvasBridge()
+    bridge.commit("s", upload(bridge, picture(1), box_mask()), "m")
+    message = bridge.host_changed("s", {"background": path, "layers": [], "composite": None}, model="m")
+    assert message["type"] == "image" and message["resend"]
+    assert np.array_equal(Image.open(io.BytesIO(bridge.blobs.get(message["image"])[0])), picture(7))
+    value = bridge.commit("s", upload(bridge, picture(7), Image.new("L", (64, 48))), "m", {"background": path})
+    assert isinstance(value["background"], Image.Image)
+    assert bridge.host_changed("s", value, model="m") is None

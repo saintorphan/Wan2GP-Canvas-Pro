@@ -8,7 +8,7 @@ import uuid
 from collections import OrderedDict, deque
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 
 WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
 WEB_PATH = "/canvas_pro"
@@ -22,6 +22,14 @@ def png_bytes(image):
     buf = io.BytesIO()
     image.save(buf, format="PNG", compress_level=1)
     return buf.getvalue()
+
+
+def as_image(picture):
+    """WanGP puts a gallery picture in its form as a file path."""
+    if not isinstance(picture, str):
+        return picture
+    with Image.open(picture) as opened:
+        return ImageOps.exif_transpose(opened).copy()
 
 
 def mask_to_l(layer):
@@ -156,9 +164,9 @@ class CanvasBridge:
         background = value.get("background") if isinstance(value, dict) else value
         if background is None:
             return None, None
-        image = background.convert("RGB")
+        image = as_image(background).convert("RGB")
         layers = value.get("layers") if isinstance(value, dict) else None
-        mask = mask_to_l(layers[0]) if layers else None
+        mask = mask_to_l(as_image(layers[0])) if layers else None
         if mask is not None and mask.size != image.size:
             mask = mask.resize(image.size, Image.NEAREST)
         return image, mask
@@ -195,8 +203,10 @@ class CanvasBridge:
             link.forget()
         if image is None:
             return {"type": "empty", "switched": switched}
+        # WanGP cannot save a form that holds a path (it fails on a model switch): the canvas then sends the picture back
+        resend = isinstance(value.get("background") if isinstance(value, dict) else value, str)
         img_d, msk_d = digest(image), mask_digest(mask)
-        if (img_d, msk_d) in link.pairs:
+        if (img_d, msk_d) in link.pairs and not resend:
             return None
         same_image = img_d in link.images
         if not same_image:
@@ -204,8 +214,8 @@ class CanvasBridge:
         link.remember(img_d, msk_d)
         project = None if same_image else self.projects.key((img_d, msk_d))
         if project:
-            return {"type": "project", "project": project, "switched": switched}
-        message = {"type": "mask" if same_image else "image", "mask": self.blobs.put(png_bytes(mask)) if msk_d else None, "switched": switched}
+            return {"type": "project", "project": project, "switched": switched, "resend": resend}
+        message = {"type": "mask" if same_image else "image", "mask": self.blobs.put(png_bytes(mask)) if msk_d else None, "switched": switched, "resend": resend}
         if not same_image:
             message["image"] = self.blobs.put(png_bytes(image))
         return message

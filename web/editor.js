@@ -1091,19 +1091,23 @@ async function apply(message) {
     if (outdated()) return;
     endGesture();
     if (message.switched) { if (doc) carried = copyDoc(doc); past = []; at = -1; }
-    if (project) { doc = project; fit(); record(); settled(); return; }
+    if (project) { doc = project; fit(); record(); if (!message.resend) settled(); return; }
     if (image) { doc = newDoc(image); fit(); }
     if (!doc) return;
     doc.mask = makeCanvas(doc.w, doc.h); doc.cut = makeCanvas(doc.w, doc.h);
     if (mask) {
         const x = ctxOf(doc.mask);
-        x.imageSmoothingEnabled = false; x.drawImage(mask, 0, 0, doc.w, doc.h);
-        const d = x.getImageData(0, 0, doc.w, doc.h), p = new Uint32Array(d.data.buffer);
-        for (let i = 0; i < p.length; i++) p[i] = (p[i] & 255) > 127 ? 0xffffffff : 0;
+        const received = ctxOf(makeCanvas(doc.w, doc.h));
+        received.imageSmoothingEnabled = false; received.drawImage(mask, 0, 0, doc.w, doc.h);
+        const d = received.getImageData(0, 0, doc.w, doc.h), p = new Uint32Array(d.data.buffer);
+        // what the layers mask by themselves stays theirs, so that it still follows them when they move
+        maskCache = null;
+        const own = new Uint32Array(ctxOf(fullMask()).getImageData(0, 0, doc.w, doc.h).data.buffer);
+        for (let i = 0; i < p.length; i++) p[i] = (p[i] & 255) > 127 && (own[i] >>> 24) <= 127 ? 0xffffffff : 0;
         x.putImageData(d, 0, 0);
     }
     record();
-    if (image) settled();
+    if (image && !message.resend) settled();
 }
 function settled() { clearTimeout(timer); timer = 0; sentRevision = revision; sync('Ready to generate'); }   // the form already has exactly this
 async function loadProject(key) {
