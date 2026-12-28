@@ -19,7 +19,7 @@ import gradio as gr
 from shared.utils.plugins import WAN2GPPlugin
 
 from . import inpaint
-from .store import WEB_DIR, WEB_PATH, CanvasBridge, create_web_app
+from .store import EMPTY, WEB_DIR, WEB_PATH, CanvasBridge, create_web_app
 
 PLUGIN_NAME = "Wan2GP - Canvas Pro"
 _LOG = "[CanvasPro]"
@@ -44,7 +44,7 @@ class CanvasPro(WAN2GPPlugin):
     def __init__(self):
         super().__init__()
         self.name = PLUGIN_NAME
-        self.version = "1.0.2"
+        self.version = "1.0.3"
         self.description = "A layered paint / PNG / mask canvas inside WanGP's image inpainting page."
         self.type = ["extension"]
         self.bridge = CanvasBridge()
@@ -84,7 +84,7 @@ class CanvasPro(WAN2GPPlugin):
         value = self.bridge.commit(request.session_hash, token, self._model(state), current)
         if value is None:
             return gr.update(), "!" + str(token)
-        return value, token
+        return (None if value is EMPTY else value), token   # None empties the form
 
     def _message(self, value, state, force, request):
         message = self.bridge.host_changed(request.session_hash, value, force=force, model=self._model(state))

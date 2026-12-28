@@ -60,6 +60,10 @@ function record() {
 }
 function step(by) {
     endGesture();
+    if (!doc) {   // cleared: undo brings back the canvas as it was
+        if (by < 0 && past[at]) { doc = copyDoc(past[at]); fit(); changed(); }
+        return;
+    }
     if (at + by < 0 || at + by >= past.length) return;
     at += by;
     const resized = !doc || doc.w !== past[at].w || doc.h !== past[at].h;
@@ -681,6 +685,13 @@ async function bitmapFrom(blob) {
         return makeCanvas(w, h, image);
     } finally { URL.revokeObjectURL(url); }
 }
+/* Empties the canvas and the form's picture. Whatever is opened or dropped next is the background. */
+function clearCanvas() {
+    if (!doc) return;
+    endGesture(); clearTimeout(timer); timer = 0;
+    doc = null; maskCache = flatCache = null;
+    changed();
+}
 async function openBackground(blob) {
     const picture = await bitmapFrom(blob);
     endGesture();
@@ -779,9 +790,10 @@ function layerMenu(e, l) {
         ...arrange, null, ['Duplicate', duplicate, 'Ctrl+J'], ['Delete', () => removeLayer(l), 'Del']]);
 }
 function maskMenu(e) {
-    openMenu(e, [['Invert mask', invertMask], ['Clear mask', clearMask], null, ['Magic Mask…', host && host.hasMagicMask() && (() => flush().then(() => host.magicMask(), (error) => fail(error.message)))]]);
+    openMenu(e, [['Mask everything', maskAll], ['Invert mask', invertMask], ['Clear mask', clearMask], null, ['Magic Mask…', host && host.hasMagicMask() && (() => flush().then(() => host.magicMask(), (error) => fail(error.message)))]]);
 }
 function invertMask() { endGesture(); const m = fullMask(); doc.mask = edited(makeCanvas(doc.w, doc.h), (x) => { x.fillStyle = '#fff'; x.fillRect(0, 0, doc.w, doc.h); x.globalCompositeOperation = 'destination-out'; x.drawImage(m, 0, 0); }); doc.cut = makeCanvas(doc.w, doc.h, m); record(); }
+function maskAll() { endGesture(); doc.mask = edited(makeCanvas(doc.w, doc.h), (x) => { x.fillStyle = '#fff'; x.fillRect(0, 0, doc.w, doc.h); }); doc.cut = makeCanvas(doc.w, doc.h); tool.showMask = true; record(); }
 function clearMask() { endGesture(); doc.mask = makeCanvas(doc.w, doc.h); doc.cut = makeCanvas(doc.w, doc.h); record(); }
 
 /* ---------- panels ---------- */
@@ -798,6 +810,7 @@ const ICONS = {
     full: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', swap: '<path d="M4 8h14l-4-4M20 16H6l4 4"/>',
     eye: '<path d="M2 12c4-7 16-7 20 0-4 7-16 7-20 0z"/><circle cx="12" cy="12" r="3"/>', bin: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
     mask: '<circle cx="12" cy="12" r="9"/><path d="M12 3v18M12 8h8M12 12h9M12 16h8"/>',
+    maskAll: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9 9 3M3 15 15 3M3 21 21 3M9 21l12-12M15 21l6-6"/>',
     screen: '<rect x="3" y="4" width="18" height="13"/><path d="M8 21h8"/>',
 };
 Object.assign(ICONS, {
@@ -806,7 +819,7 @@ Object.assign(ICONS, {
     gradient: '<rect x="3" y="5" width="18" height="14"/><path d="M7 5v14M10 5v14M14 5v14" stroke-width="1"/><path d="M5 5v14" stroke-width="4"/>',
 });
 const svg = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
-const TOOLS = [['move', 'Move and transform', 'V'], ['brush', 'Brush', 'B'], ['eraser', 'Eraser: erases the selected layer, or the mask', 'E'], ['eyedropper', 'Eyedropper (hold Alt while painting)', 'I'],
+const TOOLS = [['move', 'Move and transform: drag corners to resize, outside a corner to rotate, Alt-drag to copy, right-click for flip and more', 'V'], ['brush', 'Brush', 'B'], ['eraser', 'Eraser: erases the selected layer, or the mask', 'E'], ['eyedropper', 'Eyedropper (hold Alt while painting)', 'I'],
     ['clone', 'Clone: Ctrl-click a source, then paint', 'C'], ['smudge', 'Smudge', 'S'], ['gradient', 'Gradient: drag from start to end', 'D'], ['bucket', 'Fill similar colours', 'G'], ['lasso', 'Lasso: fill a freehand area', 'L'], ['line', 'Line', 'N'], ['rect', 'Rectangle', 'R'], ['ellipse', 'Ellipse', 'O'], ['hand', 'Pan (hold Space, or middle-drag)', 'H']];
 for (const [name, label, key] of TOOLS) {
     const b = document.createElement('button');
@@ -814,7 +827,7 @@ for (const [name, label, key] of TOOLS) {
     b.onclick = () => setTool(name);
     $('tools').append(b);
 }
-for (const [id, icon, label] of [['undo', 'undo', 'Undo'], ['redo', 'redo', 'Redo'], ['full', 'full', 'Full window']]) { $(id).innerHTML = svg(icon); $(id).setAttribute('aria-label', label); }
+for (const [id, icon, label] of [['undo', 'undo', 'Undo'], ['redo', 'redo', 'Redo'], ['full', 'full', 'Full window'], ['clear', 'bin', 'Clear the canvas']]) { $(id).innerHTML = svg(icon); $(id).setAttribute('aria-label', label); }
 const COLOUR_TOOLS = ['clone', 'smudge', 'gradient', 'eyedropper'];   // these make no sense on a mask
 function setTool(name) { endGesture(); if (name === 'eyedropper') { if (PAINTING.includes(tool.name)) returnTo = tool.name; } else returnTo = null; tool.name = name; if (COLOUR_TOOLS.includes(name)) tool.target = 'paint'; options(); panel(); updateCursor(); redraw(); }
 function setTarget(target) { endGesture(); tool.target = target; if (target === 'mask') tool.showMask = true; if (['move', 'hand'].includes(tool.name) || (target === 'mask' && COLOUR_TOOLS.includes(tool.name))) tool.name = 'brush'; tip = null; options(); panel(); redraw(); }
@@ -855,10 +868,11 @@ function options() {   // the settings of the current tool
             box.append(b);
         }
     }
-    if (t === 'move') {
-        const s = document.createElement('span');
-        s.className = 'opt'; s.textContent = 'Drag corners to resize, outside a corner to rotate, Alt-drag to copy. Right-click for flip and more.';
-        box.append(s);
+    if (tool.target === 'mask' && doc) {
+        const b = document.createElement('button');
+        b.className = 'icon'; b.innerHTML = svg('maskAll'); b.title = 'Mask everything'; b.setAttribute('aria-label', 'Mask everything');
+        b.onclick = maskAll;
+        box.append(b);
     }
 }
 const BLENDS = [['source-over', 'Normal'], ['multiply', 'Multiply'], ['screen', 'Screen'], ['overlay', 'Overlay'], ['soft-light', 'Soft light'], ['color', 'Colour'], ['luminosity', 'Luminosity']];
@@ -1020,8 +1034,8 @@ function dragColour(el, use) {
 function panel() {
     document.querySelectorAll('[data-tool]').forEach((b) => b.classList.toggle('on', b.dataset.tool === tool.name));
     document.querySelectorAll('[data-target]').forEach((b) => { b.classList.toggle('on', b.dataset.target === tool.target); b.setAttribute('aria-checked', b.dataset.target === tool.target); });
-    $('undo').disabled = at <= 0; $('redo').disabled = at >= past.length - 1;
-    for (const id of ['fit', 'grow', 'saveProject', 'savePng']) $(id).disabled = !doc;
+    $('undo').disabled = doc ? at <= 0 : at < 0; $('redo').disabled = !doc || at >= past.length - 1;
+    for (const id of ['fit', 'grow', 'saveProject', 'savePng', 'clear']) $(id).disabled = !doc;
     colours();
     if (doc) { $('grow').value = doc.grow; $('growOut').textContent = doc.grow; }
     properties(); layerRows(); info();
@@ -1033,16 +1047,18 @@ const fail = (text) => sync(text, true);
 /* ---------- to and from WanGP ---------- */
 const toPng = (c) => new Promise((resolve, reject) => c.toBlob((b) => b ? resolve(b) : reject(new Error('The canvas is too large to export.')), 'image/png'));
 let timer = 0, sending = null, sentAssets = new Set();
-const isDirty = () => !!doc && (sentRevision !== revision || !!gesture || !!sending);
+const CLEAR = 'clear';   // the commit token that empties the form
+const isDirty = () => sentRevision !== revision || !!gesture || !!sending;
 function scheduleCommit() {
-    if (!host || !doc) return;
+    if (!host) return;
     clearTimeout(timer);
     sync('Updating…');
     timer = setTimeout(() => flush().catch((error) => fail(error.message)), COMMIT_DELAY);
 }
 async function send() {
     endGesture(); clearTimeout(timer); timer = 0;
-    while (doc && sentRevision !== revision) {
+    while (sentRevision !== revision) {
+        if (!doc) { const now = revision; await host.commit(CLEAR); sentRevision = now; continue; }   // cleared: so is the form
         const now = revision, d = copyDoc(doc), used = new Map();
         const [image, mask] = await Promise.all([toPng(flatten()), toPng(maskPicture())]);
         const project = describe(d, (c) => { const a = assetOf(c); used.set(a.id, a); return a.id; });
@@ -1157,6 +1173,7 @@ pickedFiles($('pngFile'), (files) => addAll(files));
 pickedFiles($('projectFile'), ([f]) => openProject(f).catch((error) => fail(error.message)));
 $('undo').onclick = () => step(-1); $('redo').onclick = () => step(1); $('fit').onclick = fit;
 $('full').onclick = () => { if (host) host.toggleFull(); };
+$('clear').onclick = clearCanvas;
 document.querySelectorAll('[data-target]').forEach((b) => { b.onclick = () => setTarget(b.dataset.target); });
 dragColour($('field'), (x, y) => { hsv = [hsv[0], x, 1 - y]; });
 dragColour($('hue'), (x) => { hsv = [Math.min(359.9, x * 360), hsv[1], hsv[2]]; });

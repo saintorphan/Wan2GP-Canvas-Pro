@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from canvas_pro import inpaint
-from canvas_pro.store import BlobStore, CanvasBridge, create_web_app, png_bytes
+from canvas_pro.store import CLEAR, EMPTY, BlobStore, CanvasBridge, create_web_app, png_bytes
 
 
 def picture(seed=0, size=(64, 48)):
@@ -247,3 +247,13 @@ def test_gallery_picture_arrives_as_a_path_and_is_sent_back_as_a_picture(tmp_pat
     value = bridge.commit("s", upload(bridge, picture(7), Image.new("L", (64, 48))), "m", {"background": path})
     assert isinstance(value["background"], Image.Image)
     assert bridge.host_changed("s", value, model="m") is None
+
+
+def test_clearing_the_canvas_empties_the_form_unless_the_model_changed():
+    bridge, image, mask = CanvasBridge(), picture(), box_mask()
+    held = bridge.commit("s", upload(bridge, image, mask), model="a")
+    assert bridge.commit("s", CLEAR, model="a") is EMPTY
+    assert bridge.host_changed("s", None, model="a") == {"type": "empty", "switched": False}
+    assert bridge.commit("s", upload(bridge, image, mask), model="a")["background"] is not None   # the same picture again
+    bridge.host_changed("s", held, model="b")                                                     # another model is shown
+    assert bridge.commit("s", CLEAR, model="a") is None

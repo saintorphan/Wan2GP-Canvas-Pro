@@ -32,6 +32,8 @@ If you already use **Masked Inpaint**, it is built in here. Canvas Pro notices i
 - The red half-circle on a layer decides whether it is regenerated. Switch it off to keep a layer exactly as placed.
 - Opacity, blend modes, reordering by dragging, undo and redo.
 - **File** saves the canvas with its layers as a project, or exports a PNG.
+- The bin at the top right clears the canvas. Whatever you open, drop or add next becomes the new background. `Ctrl+Z` brings the old canvas back.
+- With **Mask** selected, the button beside the brush size masks the whole picture. Right-click the Mask row to invert or clear it.
 
 ![Right-click menu of a layer](docs/layer-menu.png)
 

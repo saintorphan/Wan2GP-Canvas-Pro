@@ -57,3 +57,4 @@ h2{font-size:12px;font-weight:600;color:var(--dim);margin-bottom:6px}
 /* narrow column: the picture on top, colour and layers side by side below it */
 @media (max-width:700px){#work{display:grid;grid-template:minmax(0,1fr) minmax(0,min(300px,42%))/auto minmax(0,1fr)}#tools{display:grid;grid-template-columns:auto auto;align-content:start}#side{grid-column:1/-1;width:auto;border-left:0;border-top:1px solid var(--line);display:grid;grid-template:auto auto 1fr/1fr 1fr;align-items:start}#side section{grid-column:2}#colour{grid-column:1!important;grid-row:1/4;border-bottom:0!important}}
 @media (prefers-reduced-motion:no-preference){#drop{transition:opacity .12s}}
+button.danger:hover:not(:disabled){color:var(--mask);border-color:var(--mask)}

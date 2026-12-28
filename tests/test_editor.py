@@ -323,3 +323,29 @@ def test_received_mask_leaves_nothing_behind_when_a_layer_moves(browser, files):
     assert moved.getpixel((15, 15)) == 255 and moved.getpixel((340, 265)) == 255
     assert moved.getpixel((x + 50 - 60, y + 25)) == 0 and moved.getpixel((x + 30, y + 5)) == 0
     page.close()
+
+
+def test_adding_a_layer_shows_no_instructions_and_mask_all_masks_everything(canvas):
+    canvas.add("half.png")
+    assert canvas.js("document.getElementById('options').textContent.trim()") == ""
+    canvas.page.click("[data-target=mask]")
+    canvas.page.click("#options button[aria-label='Mask everything']")
+    assert canvas.pixel(0, 0, "maskPicture") == (255, 255, 255) and canvas.pixel(399, 299, "maskPicture") == (255, 255, 255)
+    canvas.page.keyboard.press("Control+z")
+    assert canvas.pixel(0, 0, "maskPicture") == (0, 0, 0)
+
+
+def test_clearing_the_canvas_makes_the_next_picture_the_background(canvas):
+    canvas.add("half.png")
+    canvas.page.click("#clear")
+    assert canvas.js("CanvasProEditor.doc") is None
+    canvas.page.wait_for_selector("#empty", state="visible")
+    assert canvas.page.is_disabled("#clear")
+    canvas.page.keyboard.press("Control+z")                                  # undo brings the canvas back
+    assert canvas.js("CanvasProEditor.doc.layers.length") == 2
+    canvas.page.click("#clear")
+    canvas.page.set_input_files("#pngFile", str(canvas.files / "half.png"))   # added, not opened: still the background
+    canvas.page.wait_for_function("CanvasProEditor.doc")
+    d = canvas.js("(() => { const d = CanvasProEditor.doc; return [d.w, d.h, d.layers.length, d.layers[0].type]; })()")
+    assert d == [100, 50, 1, "paint"]
+    assert canvas.pixel(10, 10) == (0, 0, 255) and canvas.pixel(60, 10) == (0, 255, 0)

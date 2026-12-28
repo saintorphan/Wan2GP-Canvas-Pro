@@ -125,6 +125,10 @@ class ProjectStore:
             return next((item for item in self._items.values() if item[0] == key), None)
 
 
+CLEAR = "clear"                  # commit token of a cleared canvas
+EMPTY = {"background": None, "layers": [], "composite": None}
+
+
 class SessionLink:
     """Remembers what one browser session's canvas and form last agreed on, so that the form's
     echo of our own update is not mistaken for a new image from somewhere else."""
@@ -172,7 +176,14 @@ class CanvasBridge:
         return image, mask
 
     def commit(self, session, token, model=None, current=None):
-        """The form value for a canvas upload, or None when the upload is gone."""
+        """The form value for a canvas upload, or None when the upload is gone. The CLEAR token empties the form."""
+        if token == CLEAR:
+            link = self._link(session)
+            if link.model not in (None, model):
+                return None              # another model was chosen meanwhile: its form keeps its picture
+            link.model = model
+            link.forget()
+            return EMPTY
         item = self.blobs.get(token)
         if item is None or len(item) not in (2, 3):
             return None
