@@ -3,6 +3,7 @@
 (() => {
 if (window.CanvasProHost) return;
 const COMMIT_TIMEOUT = 30000;
+const HEIGHT_KEY = 'canvas-pro-height', MIN_HEIGHT = 420, MAX_HEIGHT = 4000;
 const css = document.createElement('style');
 css.textContent = `
 #canvas-pro-wires { position: fixed !important; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
@@ -42,6 +43,8 @@ function update() {
         frame.title = 'Canvas Pro';
         frame.allow = 'clipboard-read; clipboard-write; fullscreen';
         frame.src = (window.gradio_config?.root || location.origin).replace(/\/$/, '') + '/canvas_pro/';
+        const saved = +localStorage.getItem(HEIGHT_KEY);
+        if (saved) host.setHeight(saved, false);
         document.getElementById('canvas-pro-mount').appendChild(frame);
     }
     if (frame) {
@@ -91,7 +94,16 @@ host.setEnabled = async (value) => {
 host.toggleFull = () => {
     const full = frame.classList.toggle('cp-full');
     document.documentElement.style.overflow = full ? 'hidden' : '';
+    editor?.full(full);
     return full;
+};
+/* The canvas's height on the page, as the grip at its bottom sets it; remembered in this browser. null: the standard height. */
+host.height = () => frame.getBoundingClientRect().height;
+host.setHeight = (px, save = true) => {
+    if (px == null) { frame.style.height = frame.style.maxHeight = ''; localStorage.removeItem(HEIGHT_KEY); return; }
+    px = Math.round(Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, px)));
+    frame.style.height = px + 'px'; frame.style.maxHeight = 'none';
+    if (save) localStorage.setItem(HEIGHT_KEY, px);
 };
 const magicTrigger = () => {
     const el = anchor()?.querySelector('.wangp-magic-mask-trigger');

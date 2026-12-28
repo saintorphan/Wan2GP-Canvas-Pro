@@ -23,12 +23,14 @@
     </div>
   </header>
   <div id="work">
-    <nav id="tools" aria-label="Tools"></nav>
-    <main id="view">
-      <canvas id="screen"></canvas>
-      <div id="empty"><strong>No picture yet</strong><span>Drop one here, or use Open. Then add transparent PNGs, paint, and generate.</span><button id="carry" hidden>Continue with the last model's canvas</button></div>
-      <div id="drop"></div>
-    </main>
+    <div id="stage">
+      <main id="view">
+        <canvas id="screen"></canvas>
+        <div id="empty"><strong>No picture yet</strong><span>Drop one here, or use Open. Then add transparent PNGs, paint, and generate.</span><button id="carry" hidden>Continue with the last model's canvas</button></div>
+        <div id="drop"></div>
+      </main>
+      <nav id="tools" aria-label="Tools"></nav>
+    </div>
     <aside id="side">
       <section id="colour">
         <div id="field" title="Drag to choose saturation and brightness"><i id="fieldDot"></i></div>
@@ -43,6 +45,7 @@
     </aside>
   </div>
   <footer id="status"><span id="info"></span><span id="sync"></span></footer>
+  <div id="grip" role="separator" aria-orientation="horizontal" aria-label="Canvas height" title="Drag to make the canvas taller or shorter. Double-click for the standard height." hidden></div>
 </div>
 <div id="menu" hidden>
   <div class="row"><input type="number" id="newW" value="1024" min="64" max="8192" step="8" aria-label="Width"><span>×</span><input type="number" id="newH" value="1024" min="64" max="8192" step="8" aria-label="Height"></div>

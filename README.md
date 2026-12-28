@@ -50,6 +50,7 @@ If you already use **Masked Inpaint**, it is built in here. Canvas Pro notices i
 | Hold Alt with a brush | Eyedropper |
 | Ctrl-click with the clone stamp | Set the source |
 | Wheel / hold Space and drag | Zoom / pan |
+| Drag the bar at the very bottom | Make the canvas taller or shorter (double-click: standard height) |
 
 Keys: `M` paint or mask, `X` swap colours, `[` `]` brush size, `0` fit, `F` full window, `Ctrl+Z` / `Ctrl+Shift+Z`, `Ctrl+J` duplicate, `Del`, arrows to nudge. Each tool's letter is in its tooltip.
 

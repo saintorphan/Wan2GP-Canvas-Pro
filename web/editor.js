@@ -1133,6 +1133,7 @@ async function loadProject(key) {
 const api = {
     receive: (message) => { receiving = receiving.then(() => apply(message)).catch((error) => fail(error.message)); return receiving; },
     flush, isDirty, fail, shown: () => { requestAnimationFrame(() => { fit(); panel(); }); },
+    full: (on) => { $('grip').hidden = on; },
 };
 
 /* ---------- projects ---------- */
@@ -1174,6 +1175,20 @@ pickedFiles($('projectFile'), ([f]) => openProject(f).catch((error) => fail(erro
 $('undo').onclick = () => step(-1); $('redo').onclick = () => step(1); $('fit').onclick = fit;
 $('full').onclick = () => { if (host) host.toggleFull(); };
 $('clear').onclick = clearCanvas;
+let resizing = false;
+/* The grip under the status bar makes the canvas taller on WanGP's page. Screen coordinates: the frame moves under the pointer. */
+if (host) {
+    const grip = $('grip');
+    grip.hidden = false;
+    grip.onpointerdown = (e) => {
+        e.preventDefault(); grip.setPointerCapture(e.pointerId); grip.classList.add('on');
+        const y = e.screenY, start = host.height();
+        resizing = true;   // the picture grows with the canvas
+        grip.onpointermove = (m) => host.setHeight(start + m.screenY - y);
+        grip.onpointerup = grip.onpointercancel = () => { grip.onpointermove = grip.onpointerup = grip.onpointercancel = null; grip.classList.remove('on'); resizing = false; };
+    };
+    grip.ondblclick = () => { resizing = true; host.setHeight(null); setTimeout(() => { resizing = false; }, 200); };
+}
 document.querySelectorAll('[data-target]').forEach((b) => { b.onclick = () => setTarget(b.dataset.target); });
 dragColour($('field'), (x, y) => { hsv = [hsv[0], x, 1 - y]; });
 dragColour($('hue'), (x) => { hsv = [Math.min(359.9, x * 360), hsv[1], hsv[2]]; });
@@ -1216,7 +1231,7 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => { if (e.key === 'Alt') altHeld = false; if (e.key === ' ') spaceHeld = false; updateCursor(); redraw(); });
 addEventListener('blur', () => { altHeld = spaceHeld = false; });
 let lastWidth = 0;
-new ResizeObserver(() => { const w = screen.clientWidth; if (w && (!lastWidth || Math.abs(w - lastWidth) > 40)) fit(); lastWidth = w; redraw(); }).observe($('view'));
+new ResizeObserver(() => { const w = screen.clientWidth; if (w && (resizing || !lastWidth || Math.abs(w - lastWidth) > 40)) fit(); lastWidth = w; redraw(); }).observe($('view'));
 
 options(); panel(); redraw();
 window.CanvasProEditor = { ...api, get doc() { return doc; }, get view() { return view; }, get tool() { return tool; }, flatten, maskPicture, addImage, openBackground };

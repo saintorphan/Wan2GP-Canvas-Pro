@@ -44,7 +44,7 @@ class CanvasPro(WAN2GPPlugin):
     def __init__(self):
         super().__init__()
         self.name = PLUGIN_NAME
-        self.version = "1.0.3"
+        self.version = "1.0.4"
         self.description = "A layered paint / PNG / mask canvas inside WanGP's image inpainting page."
         self.type = ["extension"]
         self.bridge = CanvasBridge()

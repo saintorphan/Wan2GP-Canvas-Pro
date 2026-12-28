@@ -349,3 +349,34 @@ def test_clearing_the_canvas_makes_the_next_picture_the_background(canvas):
     d = canvas.js("(() => { const d = CanvasProEditor.doc; return [d.w, d.h, d.layers.length, d.layers[0].type]; })()")
     assert d == [100, 50, 1, "paint"]
     assert canvas.pixel(10, 10) == (0, 0, 255) and canvas.pixel(60, 10) == (0, 255, 0)
+
+
+HARNESS = """<!DOCTYPE html><body style="margin:0;background:#111"><div><div id="img_editor"></div>
+<div id="canvas-pro"><div id="canvas-pro-mount" data-enabled="1"></div></div></div><script>%s</script></body>"""
+
+
+def test_tools_sit_under_the_picture_and_the_grip_makes_the_canvas_taller(browser, files):
+    """On a stand-in for WanGP's page: host.js puts the canvas in a frame, whose bottom grip sets its height."""
+    import pathlib
+    host_js = (pathlib.Path(__file__).resolve().parent.parent / "web" / "host.js").read_text()
+    page = browser.new_page(viewport={"width": 1300, "height": 900})
+    page.route("**/wangp", lambda r: r.fulfill(content_type="text/html", body=HARNESS % host_js))
+    page.route("**/canvas_pro/**", lambda r: r.fulfill(response=r.fetch(url=r.request.url.replace("/canvas_pro/", "/"))))
+    page.goto(browser.url + "wangp")
+    frame = page.wait_for_selector("#canvas-pro iframe").content_frame()
+    frame.wait_for_function("window.CanvasProEditor")
+    frame.set_input_files("#bgFile", str(files / "bg.png"))
+    frame.wait_for_function("CanvasProEditor.doc")
+    view, tools = (frame.locator(s).bounding_box() for s in ("#view", "#tools"))
+    assert tools["y"] >= view["y"] + view["height"] - 1 and tools["width"] >= view["width"] - 1   # a bar under the picture
+    before, zoom = page.locator("#canvas-pro iframe").bounding_box(), frame.evaluate("CanvasProEditor.view.zoom")
+    grip = frame.locator("#grip").bounding_box()
+    x, y = before["x"] + grip["x"] + grip["width"] / 2, before["y"] + grip["y"] + grip["height"] / 2
+    page.mouse.move(x, y); page.mouse.down(); page.mouse.move(x, y + 150, steps=6); page.mouse.up()
+    after = page.locator("#canvas-pro iframe").bounding_box()
+    assert abs(after["height"] - before["height"] - 150) <= 2
+    assert frame.evaluate("CanvasProEditor.view.zoom") > zoom                                   # the picture grew with it
+    assert page.evaluate("localStorage.getItem('canvas-pro-height')") == str(round(after["height"]))
+    frame.locator("#grip").dblclick()
+    assert abs(page.locator("#canvas-pro iframe").bounding_box()["height"] - before["height"]) <= 1
+    page.close()
