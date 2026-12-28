@@ -84,6 +84,24 @@ def test_composite_keeps_unmasked_pixels(tmp_path, generated_size):
     assert not inpaint.composite_file(path, source, Image.new("L", (64, 48)), 4)
 
 
+def test_feather_fades_outward_only(tmp_path):
+    """The whole masked area is the generation; the fade lies in a ring just outside it; far away it is the canvas."""
+    size, box, feather = (128, 96), (40, 30, 90, 70), 8
+    path = str(tmp_path / "out.png")
+    generated, source, mask = picture(1, size), picture(2, size), box_mask(size, box)
+    generated.save(path)
+    assert inpaint.composite_file(path, source, mask, feather=feather)
+    out, gen, src = (np.asarray(x, dtype=np.int16) for x in (Image.open(path), generated, source))
+    inside = np.asarray(mask) > 0
+    far = np.ones(inside.shape, bool)
+    far[box[1] - 2 * feather:box[3] + 2 * feather, box[0] - 2 * feather:box[2] + 2 * feather] = False
+    assert np.array_equal(out[inside], gen[inside])
+    assert np.array_equal(out[far], src[far])
+    w = inpaint.feathered(mask, feather)
+    row = w[50]                                   # across the right edge, at x = 89 | 90
+    assert row[89] == 1 and 0.5 < row[92] < 1 and row[90 + feather] < 0.1 and np.all(np.diff(row[89:]) <= 0)
+
+
 def test_masked_denoising_added_once_without_touching_shared_modes():
     shared = {"image_modes": [2], "choices": [("LanPaint", 2)], "default": 2}
     model = {"inpaint_support": True, "model_modes": shared, "inpaint_video_prompt_type": "VA"}
@@ -108,7 +126,7 @@ def test_older_masked_inpaint_is_replaced_not_duplicated(monkeypatch, tmp_path, 
     host = types.SimpleNamespace(app=types.SimpleNamespace(plugin_manager=types.SimpleNamespace(plugins={"x": old})))
     assert inpaint.take_over_older_plugin(host) == ("Masked Inpaint", started)
     if started:
-        assert old._insert_after_requests and inpaint.SETTINGS["feather"] == 4.0
+        assert old._insert_after_requests and inpaint.SETTINGS["feather"] == 12.0
     else:
         assert old._insert_after_requests == [] and old.post_ui_setup({}) == {}
         assert inpaint.SETTINGS["feather"] == 9.0 and inpaint.SETTINGS["composite"] is False
@@ -181,7 +199,7 @@ def test_settings_are_kept_per_model_and_per_queued_task(monkeypatch, tmp_path):
     inpaint.install_auto_composite(host)
     inpaint.set_model_setting("a", "composite", False)
     inpaint.set_model_setting("a", "feather", 9.0)
-    assert inpaint.model_settings("b") == {"composite": True, "feather": 4.0}
+    assert inpaint.model_settings("b") == {"composite": True, "feather": 12.0}
     assert inpaint.load_settings()["models"] == {"a": {"composite": False, "feather": 9.0}}
     job = dict(state={}, image_mode=2, image_guide=picture(), image_mask=box_mask())
     host.add_video_task(model_type="a", **job)

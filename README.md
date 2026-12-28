@@ -57,7 +57,7 @@ The eyedropper reads the exact picture pixel in the centre box. The ring compare
 
 ### Keep the unmasked area
 
-With this ticked, only the masked region of the result is used and everything else comes from your canvas, PNG layers included. **Feather** softens the seam. Save as PNG in WanGP's settings if you need the kept area to be identical pixel for pixel; JPG compression changes it slightly.
+With this ticked, only the masked region of the result is used and everything else comes from your canvas, PNG layers included. **Feather** fades the result into your picture over that many pixels just outside the mask; inside the mask the result is used as it is. If a hand or other part crossing the mask edge still looks cut, raise **Grow** so the model redraws all of it. Save as PNG in WanGP's settings if you need the kept area to be identical pixel for pixel; JPG compression changes it slightly.
 
 ### Each model keeps its own canvas
 

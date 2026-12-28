@@ -17,7 +17,7 @@ from PIL import Image, ImageFilter
 _LOG = "[CanvasPro]"
 _DIR = os.path.dirname(os.path.abspath(__file__))
 _SETTINGS_FILE = os.path.join(_DIR, "settings.json")
-_DEFAULTS = {"enabled": True, "composite": True, "feather": 4.0, "masked_denoising_default": True, "prepared": [], "models": {}}
+_DEFAULTS = {"enabled": True, "composite": True, "feather": 12.0, "masked_denoising_default": True, "prepared": [], "models": {}}
 _PER_MODEL = ("composite", "feather")
 # Keeps the shapes and colours on the canvas and still blends them in. Krea 2 Turbo recolours them from 0.4 and drops
 # them at 0.6; Flux 2 Klein hardly touches them below 0.5 and redesigns them at 0.8.
@@ -212,7 +212,20 @@ def _mask_from(x):
     return _to_pil(x)
 
 
-def composite_file(path, source, mask, feather=4.0):
+def feathered(mask, feather):
+    """Mask weights 0..1 that fade OUTWARD over about `feather` px. The whole mask stays at 1, so none of
+    the canvas shows through what the model regenerated (a pasted object's hard edge, say). The fade lies
+    where Masked Denoising kept the canvas anyway, and covers the band past the mask that the model's own
+    coarse (8-16 px latent) mask lets it touch."""
+    m = np.asarray(mask.convert("L"), dtype=np.float32) / 255.0
+    if feather and feather > 0:
+        # a blur is 0.5 on the edge: doubled, it is 1 there and fades to ~0 at 2 sigma = feather px out
+        soft = np.asarray(mask.convert("L").filter(ImageFilter.GaussianBlur(float(feather) / 2)), dtype=np.float32) / 255.0
+        m = np.maximum(m, np.minimum(1.0, 2.0 * soft))
+    return m
+
+
+def composite_file(path, source, mask, feather=12.0):
     """Re-saves `path` as source*(1-mask) + generated*mask with a feathered mask. False when there is nothing to do."""
     gen, src, msk = _to_pil(path), _to_pil(source), _mask_from(mask)
     if gen is None or src is None or msk is None:
@@ -227,10 +240,8 @@ def composite_file(path, source, mask, feather=4.0):
     gen = gen.convert("RGB")
     if gen.size != (w, h):
         gen = gen.resize((w, h), Image.LANCZOS)
-    msk = msk.resize((w, h), Image.LANCZOS)
-    if feather and feather > 0:
-        msk = msk.filter(ImageFilter.GaussianBlur(float(feather)))
-    m = (np.asarray(msk, dtype=np.float32) / 255.0)[..., None]
+    msk = msk.resize((w, h), Image.BILINEAR)       # LANCZOS rings on a hard edge
+    m = feathered(msk, feather)[..., None]
     out = np.asarray(src, np.float32) * (1.0 - m) + np.asarray(gen, np.float32) * m
     Image.fromarray(np.clip(out, 0, 255).round().astype("uint8")).save(path, quality=98, subsampling=0)
     return True

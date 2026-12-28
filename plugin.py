@@ -44,7 +44,7 @@ class CanvasPro(WAN2GPPlugin):
     def __init__(self):
         super().__init__()
         self.name = PLUGIN_NAME
-        self.version = "1.0.1"
+        self.version = "1.0.2"
         self.description = "A layered paint / PNG / mask canvas inside WanGP's image inpainting page."
         self.type = ["extension"]
         self.bridge = CanvasBridge()
@@ -108,7 +108,7 @@ class CanvasPro(WAN2GPPlugin):
                 composite = gr.Checkbox(label="Keep the unmasked area (Auto-Composite)", value=bool(settings["composite"]), scale=3, visible=not self.stands_down,
                                         info="Only the masked region of the result is used; the rest of your picture is kept.")
                 feather = gr.Slider(0, 32, value=float(settings["feather"]), step=0.5, label="Feather (px)", scale=2, visible=not self.stands_down,
-                                    info="Softens the seam. 0 = hard edge.")
+                                    info="Fades the result into your picture just outside the mask. 0 = hard edge.")
             history = gr.State({"stack": [], "ptr": -1})
             with gr.Row(visible=not enabled and not self.stands_down) as classic_row:
                 undo_btn = gr.Button("↶ Undo mask", size="sm", min_width=1)
